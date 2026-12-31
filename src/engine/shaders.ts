@@ -9,6 +9,9 @@ precision highp float;
 precision highp int;
 in vec2 uv;
 out vec4 o;
+/* This pixel of an input as large as the output. Unlike texture(), which may
+   round on every pass, it is exact on all GPUs. */
+vec4 here(sampler2D t){return texelFetch(t,ivec2(gl_FragCoord.xy),0);}
 `;
 
 export const COMMON = `
@@ -96,14 +99,14 @@ uniform sampler2D uA,uB,uMask;uniform float uAmount,uUseMask,uInvert;
 void main(){
   float m=texture(uMask,uv).r;
   m=mix(1.,mix(m,1.-m,uInvert),uUseMask)*uAmount;
-  vec4 a=texture(uA,uv),b=texture(uB,uv);
+  vec4 a=here(uA),b=here(uB);
   o=mix(a,b,m);
 }`, false);
 
 export const DENOISE = frag(`
 uniform sampler2D uTex;uniform vec2 uStep;uniform float uAmount;
 void main(){
-  vec4 c=texture(uTex,uv);
+  vec4 c=here(uTex);
   float y=luma(c.rgb),sy=mix(.015,.09,uAmount),sc=mix(.05,.2,uAmount);
   float ys=y,yn=1.;vec3 cs=c.rgb-y;float cn=1.;
   for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){
@@ -139,7 +142,7 @@ vec3 hsl2rgb(vec3 h){
   return h.z-h.y*min(h.z,1.-h.z)*max(vec3(-1.),min(min(k-3.,9.-k),vec3(1.)));
 }
 void main(){
-  vec4 t=texture(uTex,uv);vec3 c=t.rgb;
+  vec4 t=here(uTex);vec3 c=t.rgb;
   float y=luma(c);
   float fine=luma(texture(uFine,uv).rgb),medium=luma(texture(uMedium,uv).rgb),large=luma(texture(uLarge,uv).rgb);
   /* detail */
@@ -208,7 +211,7 @@ vec3 split(vec3 c,vec3 sh,vec3 hi){float y=clamp(luma(c),0.,1.);return c+sh*(1.-
 vec3 chroma(vec3 c,float k){vec3 l=oklab(clamp(c,0.,1.));l.yz*=k;return unoklab(l);}
 ${body}
 void main(){
-  vec4 t=texture(uTex,uv);
+  vec4 t=here(uTex);
   vec3 g=grade(t.rgb,texture(uSoft,uv).rgb);
   o=vec4(clamp(mix(t.rgb,g,uAmount),0.,1.),t.a);
 }`);
@@ -345,7 +348,7 @@ void main(){vec2 d=(uv-vec2(.5,.52))/(vec2(.3,.4)*min(uUnit.x,uUnit.y)/uUnit);o=
 export const PORTRAIT = frag(`
 uniform sampler2D uTex,uBlur,uSoft,uMask;uniform float uAmount,uEnhance;
 void main(){
-  vec4 t=texture(uTex,uv);
+  vec4 t=here(uTex);
   float m=smoothstep(.08,.92,texture(uMask,uv).r);
   vec3 c=t.rgb,soft=texture(uSoft,uv).rgb;
   vec3 e=c+(luma(soft)-luma(c))*.45*skin(c);
@@ -369,7 +372,7 @@ void main(){
     float e=v.r+v.g+v.b;
     if(e<low){low=e;best=m;}
   }
-  o=vec4(best,texture(uTex,uv).a);
+  o=vec4(best,here(uTex).a);
 }`, false);
 
 const NEAREST = `
@@ -384,7 +387,7 @@ int nearest(vec3 c,float bias){
 
 /** Assigns every pixel to a palette entry; the index is stored in red. */
 export const LABEL = frag(`uniform sampler2D uTex;${NEAREST}
-void main(){vec4 t=texture(uTex,uv);o=vec4((float(nearest(t.rgb,0.))+.5)/8.,0.,0.,1.);}`);
+void main(){vec4 t=here(uTex);o=vec4((float(nearest(t.rgb,0.))+.5)/8.,0.,0.,1.);}`);
 
 /** Majority vote over labels: removes specks and smooths outlines. */
 export const VOTE = frag(`
@@ -404,7 +407,7 @@ void main(){
 export const POSTER = frag(`uniform sampler2D uTex,uLabels,uSource;${NEAREST}
 uniform vec3 uColors[8];uniform int uHide;uniform float uAmount,uDither;uniform vec2 uUnit;
 void main(){
-  vec4 t=texture(uTex,uv);
+  vec4 t=here(uTex);
   float v[8]=float[8](0.,0.,0.,0.,0.,0.,0.,0.);
   int a=0,b=0;float edge=1.;
   if(uDither>0.){
@@ -463,7 +466,7 @@ void main(){
 export const FINISH = frag(`
 uniform sampler2D uTex,uMask;uniform float uMode;uniform vec3 uColor;
 void main(){
-  vec4 c=texture(uTex,uv);
+  vec4 c=here(uTex);
   float m=texture(uMask,uv).r;m=smoothstep(.04,.96,m);
   /* Only in-between values are dithered. Exact 8-bit values stay exact: the .15 margin
      covers half floats, which are up to .125 of a level off where a GPU truncates. */
