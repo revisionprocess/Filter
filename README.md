@@ -2,7 +2,7 @@
 
 A private, browser-based photography studio featuring creative filters, intelligent selection, and powerful image editing tools.
 
-**[Open Filter](https://revisionprocess.github.io/Filter/)**
+**[Open Filter](https://revisionprocess.github.io/0-filter/)**
 
 ![Filter with a photo open and the filmstrip of live filter previews](docs/screenshot.jpg)
 
