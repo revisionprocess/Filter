@@ -465,8 +465,9 @@ uniform sampler2D uTex,uMask;uniform float uMode;uniform vec3 uColor;
 void main(){
   vec4 c=texture(uTex,uv);
   float m=texture(uMask,uv).r;m=smoothstep(.04,.96,m);
-  /* exact 8-bit values stay exact; only in-between values are dithered */
-  c.rgb+=(hash(ivec2(gl_FragCoord.xy),7.)-.5)*.8/255.;
+  /* Only in-between values are dithered. Exact 8-bit values stay exact: the .15 margin
+     covers half floats, which are up to .125 of a level off where a GPU truncates. */
+  c.rgb+=(hash(ivec2(gl_FragCoord.xy),7.)-.5)*.7/255.;
   if(uMode>1.5)c=vec4(mix(uColor,c.rgb,m*c.a),1.);
   else if(uMode>.5)c.a*=m;
   o=c;
